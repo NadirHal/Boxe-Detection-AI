@@ -4,7 +4,7 @@ import subprocess
 # --- CONFIGURATION ---
 
 # Dossier Racine contenant TOUS vos fichiers CSV (ex: dataset_csv/cross_up/1.csv)
-INPUT_ROOT_DIR = r"C:\Users\simon\Documents\ecole\ei4\s7\projet_ia\Boxe-Detection-AI\src\data\dataset_csv\right_uppercut_up"
+INPUT_ROOT_DIR = r"C:\Users\simon\Documents\ecole\ei4\s7\projet_ia\Boxe-Detection-AI\src\data\dataset_displacement_csv\right_uppercut_up"
 
 # Dossier Racine où les images PNG de sortie seront enregistrées
 OUTPUT_ROOT_DIR = r"C:\Users\simon\Documents\ecole\ei4\s7\projet_ia\Boxe-Detection-AI\src\data\dataset_png\right_uppercut_up"

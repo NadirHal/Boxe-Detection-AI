@@ -21,7 +21,7 @@ from scipy import interpolate
 # -------------------------------------------------------
 # 1. Charger le CSV
 # -------------------------------------------------------
-df = pd.read_csv(".\converted_data\pose_landmarks.csv")
+df = pd.read_csv(r"C:\Users\simon\Documents\ecole\ei4\s7\projet_ia\Boxe-Detection-AI\src\data\dataset_csv\jab_up\0_dep.csv")
 
 # On prend ces paramètres pour gérer la taille de l'image
 n_frames = df["frame_number"].max() + 1
@@ -83,6 +83,6 @@ img_resized = cv2.resize(img, (244, 244), interpolation=cv2.INTER_LINEAR)
 # 6. Sauvegarde
 # -------------------------------------------------------
 
-cv2.imwrite("move.png", img_resized)
+cv2.imwrite(r"C:\Users\simon\Documents\ecole\ei4\s7\projet_ia\Boxe-Detection-AI\src\data\dataset_png\jab_up\0_dep.png", img_resized)
 
 print("Image générée")

@@ -21,7 +21,7 @@ mp_drawing = mp.solutions.drawing_utils
 mp_holistic = mp.solutions.holistic
 
 # Source de la vidéo, ici 0 pour la webcam, ou le paff vers le fichier .mp4
-cap = cv2.VideoCapture(r"C:\Users\simon\Documents\ecole\ei4\s7\projet_ia\Boxe-Detection-AI\src\data\dataset_mp4\cross_up\1.mp4")
+cap = cv2.VideoCapture(r"C:\Users\simon\Documents\ecole\ei4\s7\projet_ia\Boxe-Detection-AI\src\data\dataset_mp4\jab_up\0.mp4")
 
 # Instanciation du tableau dans lequel les données seront sauvegardées
 columns = ["frame_number", "landmark_id", "x", "y", "z", "visibility"]
@@ -84,5 +84,5 @@ cap.release()
 cv2.destroyAllWindows()
 
 # Sauvegarde du CSV
-df.to_csv(r"C:\Users\simon\Documents\ecole\ei4\s7\projet_ia\Boxe-Detection-AI\src\data\dataset_csv\cross_up\1.csv", index=False)
+df.to_csv(r"C:\Users\simon\Documents\ecole\ei4\s7\projet_ia\Boxe-Detection-AI\src\data\dataset_csv\jab_up\0.csv", index=False)
 print("CSV créé avec succès !")

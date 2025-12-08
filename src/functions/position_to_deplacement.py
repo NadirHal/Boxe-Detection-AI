@@ -1,7 +1,7 @@
 import pandas as pd
 
 # Charger le CSV original
-df = pd.read_csv("pose_landmarks.csv")
+df = pd.read_csv(r"C:\Users\simon\Documents\ecole\ei4\s7\projet_ia\Boxe-Detection-AI\src\data\dataset_csv\jab_up\0.csv")
 
 # S’assurer de l'ordre correct
 df = df.sort_values(by=["landmark_id", "frame_number"])
@@ -15,6 +15,6 @@ df["dz"] = df.groupby("landmark_id")["z"].diff().fillna(0)
 df_out = df[["frame_number", "landmark_id", "dx", "dy", "dz"]]
 
 # Sauvegarde
-df_out.to_csv("pose_landmarks_displacements.csv", index=False)
+df_out.to_csv(r"C:\Users\simon\Documents\ecole\ei4\s7\projet_ia\Boxe-Detection-AI\src\data\dataset_csv\jab_up\0_dep.csv", index=False)
 
 print("CSV des déplacements créé : pose_landmarks_displacements.csv")
