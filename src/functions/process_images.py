@@ -31,7 +31,8 @@ def lister_fichiers_dans_dossier(classe_traite):
             chemin_complet = os.path.join(chemin_du_dossier, element)
 
             # os.path.isfile() vérifie si l'élément est un fichier (et non un sous-dossier)
-            if os.path.isfile(chemin_complet):
+            # on verifie aussi que c'est pas un fichier .gitkeep
+            if os.path.isfile(chemin_complet) and element[0] != ".":
                 print(f"Fichier trouvé : {element}")
                 
                 # on crée un premier csv
