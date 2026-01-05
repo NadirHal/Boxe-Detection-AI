@@ -1,95 +1,155 @@
 """
-    Nom du fichier  : flux_to_mediapipe_to_csv
+    Nom du fichier  : flux_to_mediapipe_to_csv.py
     Auteur          : FERRARI Simon
     Corps           : Polytech Sorbonne - Sorbonne Université
-    Date de création: 13/10/2025
-    Dernière modif  : 12/12/2025
-    Description     : 
-        - Récupère un flux par webcam à l'aide d'OpenCV
-        - Reconnait le modèle du corps, tête et mains à l'aide de MediaPipe
-        - Affiche en direct le modèle
-        - Sauvegarde chaque point du modèle dans un fichier CSV, en prenant en compte la donnée temporelle
+    Description     : Module d'extraction de pose via MediaPipe.
+                      Assure la compatibilité entre l'ancienne API (Solutions) et 
+                      la nouvelle API (Tasks) pour générer des séries temporelles de landmarks.
 """
 
-# Importation des librairies
-import mediapipe as mp
+# Importation des librairies nécessaires
 import cv2
 import pandas as pd
+import mediapipe as mp
+import os
 
-# Instanciation de l'outil de dessin et du modèle
-mp_drawing = mp.solutions.drawing_utils
-mp_holistic = mp.solutions.holistic
+# Détection dynamique de la version de MediaPipe installée
+# Permet d'assurer la rétrocompatibilité du script sur différents environnements
+try:
+    mp_drawing = mp.solutions.drawing_utils
+    mp_holistic = mp.solutions.holistic
+    USE_OLD_API = True
+    print("Configuration : Utilisation de l'ancienne API MediaPipe (mp.solutions)")
+except AttributeError:
+    USE_OLD_API = False
+    print("Configuration : Utilisation de la nouvelle API MediaPipe (mp.tasks)")
 
 def flux_to_mediapipe_to_csv(input_path: str, outpout_path: str):
-    # Source de la vidéo, ici 0 pour la webcam, ou le paff vers le fichier .mp4
+    """
+    Traite un flux vidéo pour extraire les coordonnées squelettiques et les sauvegarder au format CSV.
+    """
+    # Initialisation de la capture vidéo via OpenCV
     cap = cv2.VideoCapture(input_path)
+    
+    if not cap.isOpened():
+        print(f"Erreur critique : Impossible d'accéder au flux vidéo {input_path}")
+        return
 
-    #liste pour sauvegarder les landmarks a chaque frame
+    # Récupération du taux de rafraîchissement (FPS)
+    # Cette valeur est cruciale pour le calcul précis des timestamps requis par la nouvelle API
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    if fps <= 0: 
+        fps = 30.0 # Valeur par défaut standard en cas de métadonnée manquante
+
+    # Structure de stockage temporaire des données
     all_landmarks_data = []
 
-    # Instanciation du tableau dans lequel les données seront sauvegardées
-    columns = ["frame_number", "landmark_id", "x", "y", "z", "visibility"]
-    df = pd.DataFrame(columns=columns)
-
-    # Variable pour compter le nombre d'image et le prendre en compte dans le tableau de données
+    # Compteur de frames pour la synchronisation temporelle
     frame_number = 0
 
-    # On charge le modèle
-    with mp_holistic.Holistic(min_detection_confidence=0.5, min_tracking_confidence=0.5) as holistic:
-        # Tant que la vidéo tourne
-        while cap.isOpened():
-            # frame prend l'image, ret est un bool pour savoir si la lecture a réussi
-            ret, frame = cap.read()
+    # Branche d'exécution pour l'ancienne API (Legacy)
+    if USE_OLD_API:
+        with mp_holistic.Holistic(min_detection_confidence=0.5, min_tracking_confidence=0.5) as holistic:
+            while cap.isOpened():
+                ret, frame = cap.read()
 
-            # Si plus de frame → fin de la vidéo → on arrête proprement
-            if not ret or frame is None:
-                print("Fin de la vidéo ou frame illisible.")
-                break
+                if not ret or frame is None:
+                    # Fin du flux vidéo ou erreur de lecture
+                    break
 
-            # MediaPipe ne lit que du RGB, on fait donc la conversion qu'on stocke dans une variable
-            image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                # Conversion de l'espace colorimétrique BGR (OpenCV) vers RGB (MediaPipe)
+                image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
-            # On applique le modèle sur l'image RGB. Les coordonnées de chaques points sont dans result
-            # Remarque : results contient les données pour le visage "complexe", les mains "complexes" et le corps
-            # Pour y accèder : results.x_landmarks, avec x : pose, face, left_hand, right_hand
-            results = holistic.process(image)
-            #print(results.pose_landmarks)
+                # Inférence du modèle Holistic
+                results = holistic.process(image)
 
-            # Insertion dans le tableau de données
-            if results.pose_landmarks:
-                for idx, landmark in enumerate(results.pose_landmarks.landmark):
-                    all_landmarks_data.append({
-                        "frame_number": frame_number,
-                        "landmark_id": idx,
-                        "x": landmark.x,
-                        "y": landmark.y,
-                        "z": landmark.z,
-                        "visibility": landmark.visibility
-                    })
+                # Extraction et structuration des données si une pose est détectée
+                if results.pose_landmarks:
+                    for idx, landmark in enumerate(results.pose_landmarks.landmark):
+                        all_landmarks_data.append({
+                            "frame_number": frame_number,
+                            "landmark_id": idx,
+                            "x": landmark.x,
+                            "y": landmark.y,
+                            "z": landmark.z,
+                            "visibility": landmark.visibility
+                        })
 
-            # Affichage en temps réel
-            # OpenCV ne lit que du BGR, on fait donc la conversion qu'on stocke dans une variable
-            image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
-            # Dessiner les repères sur l'image
-            #mp_drawing.draw_landmarks(image, results.pose_landmarks, mp_holistic.POSE_CONNECTIONS)
+                frame_number += 1
+                
+    # Branche d'exécution pour la nouvelle API (Tasks)
+    else:
+        try:
+            from mediapipe.tasks import python
+            from mediapipe.tasks.python import vision
+            from mediapipe.tasks.python.vision import PoseLandmarker, PoseLandmarkerOptions, RunningMode
+            from mediapipe.tasks.python import BaseOptions
+            
+            # Définition du chemin vers le modèle de tâches (Task file)
+            model_path = 'pose_landmarker_heavy.task'
+            
+            if not os.path.exists(model_path):
+                print(f"Erreur critique : Le fichier modèle '{model_path}' est introuvable à la racine.")
+                cap.release()
+                return
+            
+            # Configuration du détecteur de pose
+            options = PoseLandmarkerOptions(
+                base_options=BaseOptions(model_asset_path=model_path),
+                running_mode=RunningMode.VIDEO,
+                min_pose_detection_confidence=0.5,
+                min_tracking_confidence=0.5
+            )
+            
+            with PoseLandmarker.create_from_options(options) as landmarker:
+                while cap.isOpened():
+                    ret, frame = cap.read()
+                    
+                    if not ret or frame is None:
+                        break
 
-            # Affichage
-            #cv2.imshow("", image)
+                    # Conversion et préparation de l'image pour l'API Tasks
+                    image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=image)
+                    
+                    # Calcul du timestamp en millisecondes
+                    # Nécessaire pour assurer la monotonicité stricte requise par le moteur d'inférence
+                    timestamp_ms = int((frame_number * 1000) / fps)
+                    
+                    # Exécution de la détection asynchrone sur la frame vidéo
+                    results = landmarker.detect_for_video(mp_image, timestamp_ms)
+                    
+                    # Extraction des landmarks normalisés
+                    if results.pose_landmarks:
+                        for pose_landmarks in results.pose_landmarks:
+                            for idx, landmark in enumerate(pose_landmarks):
+                                all_landmarks_data.append({
+                                    "frame_number": frame_number,
+                                    "landmark_id": idx,
+                                    "x": landmark.x,
+                                    "y": landmark.y,
+                                    "z": landmark.z,
+                                    "visibility": getattr(landmark, 'visibility', 1.0)
+                                })
+                    
+                    frame_number += 1
+                        
+        except ImportError as e:
+            print(f"Erreur d'importation des modules MediaPipe Tasks : {e}")
+            cap.release()
+            return
+        except Exception as e:
+            print(f"Exception non gérée durant le traitement MediaPipe : {e}")
+            cap.release()
+            return
 
-            # On passe à la frame d'après, on indique pour le tableau de données
-            frame_number += 1
-
-            # Pour arrêter le flux
-            #if cv2.waitKey(10) & 0xFF == ord('q'):
-            #    break
-
-    # On libère
+    # Libération des ressources système
     cap.release()
-    #cv2.destroyAllWindows()
 
-    df = pd.DataFrame(all_landmarks_data)
-
-    # Sauvegarde du CSV
-    df.to_csv(outpout_path, index=False)
-    
-    print("CSV créé avec succès !")
+    # Conversion des données en DataFrame et exportation CSV
+    if all_landmarks_data:
+        df = pd.DataFrame(all_landmarks_data)
+        df.to_csv(outpout_path, index=False)
+    else:
+        # Aucun landmark détecté sur l'ensemble de la vidéo
+        pass
